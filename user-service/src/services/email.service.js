@@ -1,10 +1,18 @@
-const sgMail = require("@sendgrid/mail");
+const nodemailer = require("nodemailer");
 const { config } = require("../config");
-sgMail.setApiKey(config.SENDGRID_API_KEY);
+const transporter = nodemailer.createTransport({
+    host: "smtp-relay.brevo.com",
+    port: 587,
+    secure: false,
+    auth: {
+        user: config.BREVO_SMTP_USER,
+        pass: config.BREVO_SMTP_KEY
+    }
+});
 const sendOtpEmail = async (email, otp, ttlMinutes = 5) => {
     const message = {
+        from: `IRCTC Backend <${config.MAIL_SEND}>`,
         to: email,
-        from: config.MAIL_SEND,
         subject: "IRCTC Email Verification OTP",
         text: `Your IRCTC verification OTP is ${otp}. It is valid for ${ttlMinutes} minutes.`,
         html: `
@@ -16,19 +24,16 @@ const sendOtpEmail = async (email, otp, ttlMinutes = 5) => {
         `
     };
     try {
-        return await sgMail.send(message);
+        return await transporter.sendMail(message);
     } catch (error) {
-        console.error(
-            "SendGrid OTP Error:",
-            JSON.stringify(error.response?.body || error.message)
-        );
+        console.error("Brevo OTP Email Error:", error.message);
         throw error;
     }
 };
 const sendPasswordResetOtpEmail = async (email, otp, ttlMinutes = 5) => {
     const message = {
+        from: `IRCTC Backend <${config.MAIL_SEND}>`,
         to: email,
-        from: config.MAIL_SEND,
         subject: "IRCTC Password Reset OTP",
         text: `Your IRCTC password reset OTP is ${otp}. It is valid for ${ttlMinutes} minutes. If you did not request this, ignore this email.`,
         html: `
@@ -41,19 +46,16 @@ const sendPasswordResetOtpEmail = async (email, otp, ttlMinutes = 5) => {
         `
     };
     try {
-        return await sgMail.send(message);
+        return await transporter.sendMail(message);
     } catch (error) {
-        console.error(
-            "SendGrid Password Reset Email Error:",
-            JSON.stringify(error.response?.body || error.message)
-        );
+        console.error("Brevo Password Reset Email Error:", error.message);
         throw error;
     }
 };
 const sendWelcomeEmail = async (email, firstName) => {
     const message = {
+        from: `IRCTC Backend <${config.MAIL_SEND}>`,
         to: email,
-        from: config.MAIL_SEND,
         subject: "Welcome to IRCTC",
         text: `Welcome ${firstName}! Your IRCTC account has been created successfully.`,
         html: `
@@ -62,12 +64,9 @@ const sendWelcomeEmail = async (email, firstName) => {
         `
     };
     try {
-        return await sgMail.send(message);
+        return await transporter.sendMail(message);
     } catch (error) {
-        console.error(
-            "SendGrid Welcome Email Error:",
-            JSON.stringify(error.response?.body || error.message)
-        );
+        console.error("Brevo Welcome Email Error:", error.message);
         throw error;
     }
 };

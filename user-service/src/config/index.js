@@ -24,7 +24,8 @@ const config = {
 
 
   MAIL_SEND: process.env.MAIL_SEND,
-  SENDGRID_API_KEY: process.env.SENDGRID_API_KEY,
+  BREVO_SMTP_USER: process.env.BREVO_SMTP_USER,
+  BREVO_SMTP_KEY: process.env.BREVO_SMTP_KEY,
 
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
@@ -52,8 +53,11 @@ if (!config.GOOGLE_CLIENT_ID) {
   throw new Error("GOOGLE_CLIENT_ID environment variable is required");
 }
 
-if (!config.SENDGRID_API_KEY) {
-  throw new Error('SENDGRID_API_KEY missing');
+if (!config.BREVO_SMTP_USER) {
+  throw new Error("BREVO_SMTP_USER missing");
+}
+if (!config.BREVO_SMTP_KEY) {
+  throw new Error("BREVO_SMTP_KEY missing");
 }
 
 if (!config.MAIL_SEND) {
