@@ -62,10 +62,10 @@ class RedisClient {
                     logger.info("Redis connection closed");
                } catch (error) {
                     logger.error("Error closing Redis connection: ", error);
+                    throw error;
                }
           }
      }
-
      static isReady() {
           return RedisClient.isConnected;
      }

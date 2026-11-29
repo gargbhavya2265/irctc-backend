@@ -5,6 +5,7 @@ const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
 const { config } = require('./config');
 const logger = require('./config/logger');
+const { RedisClient } = require('./config/redis');
 const errorHandler = require('./middlewares/error.middleware');
 const { notFound } = require('./middlewares/notFound.middleware');
 const { reqLogger } = require('./middlewares/req.middleware');
@@ -50,29 +51,41 @@ app.use('/api', routes);
 app.use(notFound);
 app.use(errorHandler);
 
-const gracefulShutdown = () => {
-     logger.info('Received shutdown signal, closing server gracefully...');
-     server.close(() => {
-          logger.info('Server closed');
-          process.exit(0);
-     });
-
-     setTimeout(() => {
+let shutdownStarted = false;
+const gracefulShutdown = (signal, exitCode = 0) => {
+     if (shutdownStarted) return;
+     shutdownStarted = true;
+     logger.info(`Received ${signal}, closing server gracefully...`);
+     const forceExitTimer = setTimeout(() => {
           logger.error('Forced shutdown after timeout');
           process.exit(1);
      }, 30000);
+     server.close(async (err) => {
+          if (err) {
+               logger.error('Error closing HTTP server:', err);
+               exitCode = 1;
+          } else {
+               logger.info('HTTP server closed');
+          }
+          try {
+               await RedisClient.closeConnection();
+               logger.info('Redis cleanup completed');
+          } catch (error) {
+               logger.error('Redis cleanup failed:', error);
+               exitCode = 1;
+          }
+          clearTimeout(forceExitTimer);
+          process.exit(exitCode);
+     });
 };
-
-process.on('SIGTERM', gracefulShutdown);
-process.on('SIGINT', gracefulShutdown);
-
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 const server = app.listen(config.PORT, () => {
-     logger.info(`🚀 API Gateway running on port ${config.PORT} in ${config.NODE_ENV} mode`);
+     logger.info(`API Gateway running on port ${config.PORT} in ${config.NODE_ENV} mode`);
 });
-
 process.on('unhandledRejection', (err) => {
      logger.error('Unhandled Rejection:', err);
-     server.close(() => process.exit(1));
+     gracefulShutdown('unhandledRejection', 1);
 });
 
 module.exports = app;
