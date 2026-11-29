@@ -1,7 +1,11 @@
 
+const crypto = require('crypto');
 const { redis } = require('../config/redis');
 const { config } = require('../config');
-const { TooManyRequestsError } = require('../utils/error');
+const {
+     TooManyRequestsError,
+     ServiceUnavailableError,
+} = require('../utils/error');
 const logger = require('../config/logger');
 
 const SLIDING_WINDOW_SCRIPT = `
@@ -20,6 +24,7 @@ if requestCount >= maxRequests then
     local oldestRequest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
     local resetTime = tonumber(oldestRequest[2]) + windowMs
     local retryAfter = math.max(1, math.ceil((resetTime - now) / 1000))
+
     return { 0, requestCount, resetTime, retryAfter }
 end
 
@@ -39,7 +44,7 @@ async function rateLimiter(key, maxRequests, windowMs) {
      const now = Date.now();
 
      try {
-          const member = `${now}-${Math.random()}`;
+          const member = crypto.randomUUID();
 
           const result = await redis.eval(
                SLIDING_WINDOW_SCRIPT,
@@ -54,35 +59,76 @@ async function rateLimiter(key, maxRequests, windowMs) {
           const [allowed, requestCount, resetTime, retryAfter] = result;
 
           return {
-               allowed: allowed === 1,
-               remaining: Math.max(0, maxRequests - requestCount),
-               resetTime,
-               retryAfter,
+               allowed: Number(allowed) === 1,
+               remaining: Math.max(
+                    0,
+                    maxRequests - Number(requestCount)
+               ),
+               resetTime: Number(resetTime),
+               retryAfter: Number(retryAfter),
           };
      } catch (err) {
-          logger.error('Rate limiter error:', err);
-
-          return {
-               allowed: true,
-               remaining: maxRequests,
-               resetTime: now + windowMs,
-          };
+          logger.error('Rate limiter Redis operation failed:', err);
+          throw err;
      }
 }
 
 function setRateLimitHeaders(res, maxRequests, result) {
+     const resetSeconds = Math.max(
+          0,
+          Math.ceil((result.resetTime - Date.now()) / 1000)
+     );
+
+     // Standard RateLimit headers
+     res.setHeader('RateLimit-Limit', maxRequests);
+     res.setHeader('RateLimit-Remaining', result.remaining);
+     res.setHeader('RateLimit-Reset', resetSeconds);
+
+     // Backward-compatible headers
      res.setHeader('X-RateLimit-Limit', maxRequests);
      res.setHeader('X-RateLimit-Remaining', result.remaining);
-
-     if (result.resetTime) {
-          res.setHeader(
-               'X-RateLimit-Reset',
-               new Date(result.resetTime).toISOString()
-          );
-     }
+     res.setHeader(
+          'X-RateLimit-Reset',
+          Math.ceil(result.resetTime / 1000)
+     );
 
      if (!result.allowed && result.retryAfter) {
           res.setHeader('Retry-After', result.retryAfter);
+     }
+}
+
+async function applyRateLimit(req, res, {
+     key,
+     maxRequests,
+     windowMs,
+     message,
+     failOpen = false,
+}) {
+     let result;
+
+     try {
+          result = await rateLimiter(key, maxRequests, windowMs);
+     } catch (err) {
+          if (failOpen) {
+               logger.warn(
+                    `Rate limiter failing open for key: ${key}`
+               );
+               return;
+          }
+
+          throw new ServiceUnavailableError(
+               'Rate limiting service is temporarily unavailable. Please try again later.',
+               'RATE_LIMITER_UNAVAILABLE'
+          );
+     }
+
+     setRateLimitHeaders(res, maxRequests, result);
+
+     if (!result.allowed) {
+          throw new TooManyRequestsError(
+               `${message} Please try again in ${result.retryAfter} seconds`,
+               result.retryAfter
+          );
      }
 }
 
@@ -91,96 +137,140 @@ function ipRateLimit(options = {}) {
      const windowMs = options.windowMs ?? config.RATE_LIMIT_WINDOW_MS;
 
      return async (req, res, next) => {
-          const ip = req.ip || req.connection?.remoteAddress || 'unknown';
-          const key = `ratelimit:ip:${ip}`;
+          try {
+               const ip = req.ip ||
+                    req.connection?.remoteAddress ||
+                    'unknown';
 
-          const result = await rateLimiter(key, maxRequests, windowMs);
+               await applyRateLimit(req, res, {
+                    key: `ratelimit:ip:${ip}`,
+                    maxRequests,
+                    windowMs,
+                    message: 'Too many requests.',
+                    failOpen: options.failOpen ?? false,
+               });
 
-          setRateLimitHeaders(res, maxRequests, result);
+               return next();
+          } catch (err) {
+               if (err instanceof TooManyRequestsError) {
+                    logger.warn(
+                         `Rate limit exceeded for IP: ${req.ip}`
+                    );
+               }
 
-          if (!result.allowed) {
-               logger.warn(`Rate limit exceeded for IP: ${ip}`);
-
-               return next(
-                    new TooManyRequestsError(
-                         `Too many requests. Please try again in ${result.retryAfter} seconds`,
-                         result.retryAfter
-                    )
-               );
+               return next(err);
           }
-
-          return next();
      };
 }
 
 function userRateLimit(options = {}) {
-     const maxRequests = options.max ?? config.RATE_LIMIT_MAX_REQUESTS * 10;
-     const windowMs = options.windowMs ?? config.RATE_LIMIT_WINDOW_MS;
+     const maxRequests = options.max ??
+          config.RATE_LIMIT_MAX_REQUESTS * 10;
+
+     const windowMs = options.windowMs ??
+          config.RATE_LIMIT_WINDOW_MS;
 
      return async (req, res, next) => {
-          if (!req.user || !req.user.id) {
+          try {
+               if (!req.user || !req.user.id) {
+                    return next();
+               }
+
+               const userId = req.user.id;
+
+               await applyRateLimit(req, res, {
+                    key: `ratelimit:user:${userId}`,
+                    maxRequests,
+                    windowMs,
+                    message: 'Too many requests.',
+                    failOpen: options.failOpen ?? false,
+               });
+
                return next();
+          } catch (err) {
+               if (err instanceof TooManyRequestsError) {
+                    logger.warn(
+                         `Rate limit exceeded for user: ${req.user?.id}`
+                    );
+               }
+
+               return next(err);
           }
-
-          const userId = req.user.id;
-          const key = `ratelimit:user:${userId}`;
-
-          const result = await rateLimiter(key, maxRequests, windowMs);
-
-          setRateLimitHeaders(res, maxRequests, result);
-
-          if (!result.allowed) {
-               logger.warn(`Rate limit exceeded for user: ${userId}`);
-
-               return next(
-                    new TooManyRequestsError(
-                         `Too many requests. Please try again in ${result.retryAfter} seconds`,
-                         result.retryAfter
-                    )
-               );
-          }
-
-          return next();
      };
 }
 
-function endpointRateLimit(maxRequests, windowMs) {
+function endpointRateLimit(maxRequests, windowMs, options = {}) {
      return async (req, res, next) => {
-          const ip = req.ip || req.connection?.remoteAddress || 'unknown';
-          const endpoint = `${req.method}:${req.path}`;
-          const key = `ratelimit:endpoint:${endpoint}:${ip}`;
+          try {
+               const ip = req.ip ||
+                    req.connection?.remoteAddress ||
+                    'unknown';
 
-          const result = await rateLimiter(key, maxRequests, windowMs);
+               const routePath = req.route?.path || req.path;
+               const endpoint = `${req.method}:${req.baseUrl}${routePath}`;
 
-          setRateLimitHeaders(res, maxRequests, result);
+               await applyRateLimit(req, res, {
+                    key: `ratelimit:endpoint:${endpoint}:${ip}`,
+                    maxRequests,
+                    windowMs,
+                    message: 'Too many requests to this endpoint.',
+                    failOpen: options.failOpen ?? false,
+               });
 
-          if (!result.allowed) {
-               logger.warn(`Endpoint rate limit exceeded for ${endpoint} from IP: ${ip}`);
+               return next();
+          } catch (err) {
+               if (err instanceof TooManyRequestsError) {
+                    logger.warn(
+                         `Endpoint rate limit exceeded for ${req.method}:${req.path}`
+                    );
+               }
 
-               return next(
-                    new TooManyRequestsError(
-                         `Too many requests to this endpoint. Please try again in ${result.retryAfter} seconds`,
-                         result.retryAfter
-                    )
-               );
+               return next(err);
           }
-
-          return next();
      };
 }
 
 function combinedRateLimit(ipOptions = {}, userOptions = {}) {
-     const ipLimiter = ipRateLimit(ipOptions);
-     const userLimiter = userRateLimit(userOptions);
-
      return async (req, res, next) => {
-          ipLimiter(req, res, (err) => {
-               if (err) {
-                    return next(err);
+          try {
+               const ip = req.ip ||
+                    req.connection?.remoteAddress ||
+                    'unknown';
+
+               const ipMax = ipOptions.max ??
+                    config.RATE_LIMIT_MAX_REQUESTS;
+
+               const ipWindow = ipOptions.windowMs ??
+                    config.RATE_LIMIT_WINDOW_MS;
+
+               await applyRateLimit(req, res, {
+                    key: `ratelimit:ip:${ip}`,
+                    maxRequests: ipMax,
+                    windowMs: ipWindow,
+                    message: 'Too many requests.',
+                    failOpen: ipOptions.failOpen ?? false,
+               });
+
+               if (req.user?.id) {
+                    const userMax = userOptions.max ??
+                         config.RATE_LIMIT_MAX_REQUESTS * 10;
+
+                    const userWindow = userOptions.windowMs ??
+                         config.RATE_LIMIT_WINDOW_MS;
+
+                    await applyRateLimit(req, res, {
+                         key: `ratelimit:user:${req.user.id}`,
+                         maxRequests: userMax,
+                         windowMs: userWindow,
+                         message: 'Too many requests.',
+                         failOpen: userOptions.failOpen ?? false,
+                    });
                }
 
-               userLimiter(req, res, next);
-          });
+               return next();
+          } catch (err) {
+               return next(err);
+          }
      };
 }
 

@@ -48,7 +48,7 @@ router.post(
 
 router.post(
     '/users/auth/login',
-    endpointRateLimit(100, 900000),
+    endpointRateLimit(10, 900000),
     userServiceProxy
 );
 
