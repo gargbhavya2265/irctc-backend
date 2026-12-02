@@ -1,23 +1,84 @@
 
-const nodemailer = require("nodemailer");
+const { OAuth2Client } = require("google-auth-library");
 const { config } = require("../config");
 
-const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
-    auth: {
-        user: config.GMAIL_USER,
-        pass: config.GMAIL_APP_PASSWORD
-    }
+const oauth2Client = new OAuth2Client(
+    config.GOOGLE_CLIENT_ID,
+    config.GOOGLE_CLIENT_SECRET
+);
+
+oauth2Client.setCredentials({
+    refresh_token: config.GMAIL_REFRESH_TOKEN
 });
 
 const SENDER_NAME = "RailGoo";
 
+const encodeMimeMessage = (message) =>
+    Buffer.from(message, "utf8").toString("base64url");
+
+const sendEmail = async ({ to, subject, text, html }) => {
+    try {
+        const { token } = await oauth2Client.getAccessToken();
+
+        if (!token) {
+            throw new Error("Unable to obtain Gmail API access token");
+        }
+
+        const from = config.GMAIL_USER || config.MAIL_SEND;
+
+        const mimeMessage = [
+            `From: ${SENDER_NAME} <${from}>`,
+            `To: ${to}`,
+            `Subject: ${subject}`,
+            "MIME-Version: 1.0",
+            'Content-Type: multipart/alternative; boundary="railgoo_boundary"',
+            "",
+            "--railgoo_boundary",
+            'Content-Type: text/plain; charset="UTF-8"',
+            "Content-Transfer-Encoding: 8bit",
+            "",
+            text,
+            "",
+            "--railgoo_boundary",
+            'Content-Type: text/html; charset="UTF-8"',
+            "Content-Transfer-Encoding: 8bit",
+            "",
+            html,
+            "",
+            "--railgoo_boundary--"
+        ].join("\r\n");
+
+        const response = await fetch(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    raw: encodeMimeMessage(mimeMessage)
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                `Gmail API Error (${response.status}): ${JSON.stringify(result)}`
+            );
+        }
+
+        return result;
+    } catch (error) {
+        console.error("RailGoo Email Error:", error.message);
+        throw error;
+    }
+};
+
 const sendOtpEmail = async (email, otp, ttlMinutes = 5) => {
-    const message = {
-        from: `${SENDER_NAME} <${config.MAIL_SEND}>`,
+    return sendEmail({
         to: email,
         subject: "RailGoo - Email Verification Code",
         text: `Your RailGoo email verification code is ${otp}. It is valid for ${ttlMinutes} minutes. Do not share this code with anyone.`,
@@ -33,19 +94,11 @@ const sendOtpEmail = async (email, otp, ttlMinutes = 5) => {
                 <p style="color: #888; font-size: 13px;">RailGoo Account Services</p>
             </div>
         `
-    };
-
-    try {
-        return await transporter.sendMail(message);
-    } catch (error) {
-        console.error("Gmail OTP Email Error:", error.message);
-        throw error;
-    }
+    });
 };
 
 const sendPasswordResetOtpEmail = async (email, otp, ttlMinutes = 5) => {
-    const message = {
-        from: `${SENDER_NAME} <${config.MAIL_SEND}>`,
+    return sendEmail({
         to: email,
         subject: "RailGoo - Password Reset Code",
         text: `Your RailGoo password reset code is ${otp}. It is valid for ${ttlMinutes} minutes. If you did not request this, ignore this email. Never share this code with anyone.`,
@@ -61,19 +114,11 @@ const sendPasswordResetOtpEmail = async (email, otp, ttlMinutes = 5) => {
                 <p style="color: #888; font-size: 13px;">RailGoo Account Services</p>
             </div>
         `
-    };
-
-    try {
-        return await transporter.sendMail(message);
-    } catch (error) {
-        console.error("Gmail Password Reset Email Error:", error.message);
-        throw error;
-    }
+    });
 };
 
 const sendWelcomeEmail = async (email, firstName) => {
-    const message = {
-        from: `${SENDER_NAME} <${config.MAIL_SEND}>`,
+    return sendEmail({
         to: email,
         subject: "RailGoo - Account Successfully Created",
         text: `Hello ${firstName}! Your RailGoo account has been successfully created and your email address has been verified.`,
@@ -87,14 +132,7 @@ const sendWelcomeEmail = async (email, firstName) => {
                 <p style="color: #888; font-size: 13px;">RailGoo Account Services</p>
             </div>
         `
-    };
-
-    try {
-        return await transporter.sendMail(message);
-    } catch (error) {
-        console.error("Gmail Welcome Email Error:", error.message);
-        throw error;
-    }
+    });
 };
 
 module.exports = {

@@ -23,9 +23,9 @@ const config = {
   REDIS_USER_TTL: Number(process.env.REDIS_USER_TTL || 86400),
 
 
-MAIL_SEND: process.env.MAIL_SEND,
-GMAIL_USER: process.env.GMAIL_USER,
-GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
+  MAIL_SEND: process.env.MAIL_SEND,
+  GMAIL_USER: process.env.GMAIL_USER,
+  GMAIL_REFRESH_TOKEN: process.env.GMAIL_REFRESH_TOKEN,
 
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
@@ -53,11 +53,15 @@ if (!config.GOOGLE_CLIENT_ID) {
   throw new Error("GOOGLE_CLIENT_ID environment variable is required");
 }
 
+if (!config.GOOGLE_CLIENT_SECRET) {
+  throw new Error("GOOGLE_CLIENT_SECRET missing");
+}
 if (!config.GMAIL_USER) {
   throw new Error("GMAIL_USER missing");
 }
-if (!config.GMAIL_APP_PASSWORD) {
-  throw new Error("GMAIL_APP_PASSWORD missing");
+
+if (!config.GMAIL_REFRESH_TOKEN) {
+  throw new Error("GMAIL_REFRESH_TOKEN missing");
 }
 
 if (!config.MAIL_SEND) {
