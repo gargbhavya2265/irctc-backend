@@ -195,7 +195,7 @@ export default function LoginPage() {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-primary-900">
-            Welcome to IRCTC
+            Welcome to RailGoo
           </h1>
           <p className="text-gray-500 mt-2">
             Book train tickets seamlessly
