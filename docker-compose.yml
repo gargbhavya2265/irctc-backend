@@ -1,4 +1,4 @@
-﻿name: irctc-backend
+name: irctc-backend
 
 services:
   postgres:
@@ -168,6 +168,8 @@ services:
       PORT: 4002
       NODE_ENV: production
       ELASTICSEARCH_URL: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: ""
+      ELASTICSEARCH_PASSWORD: ""
       KAFKA_BROKER: kafka:9092
       ES_RECREATE_INDICES: "false"
     ports:
@@ -185,6 +187,8 @@ services:
     restart: always
     env_file:
       - ./admin-service/.env
+    environment:
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
     ports:
       - "4003:4003"
     depends_on:
