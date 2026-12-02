@@ -23,9 +23,9 @@ const config = {
   REDIS_USER_TTL: Number(process.env.REDIS_USER_TTL || 86400),
 
 
-  MAIL_SEND: process.env.MAIL_SEND,
-  BREVO_SMTP_USER: process.env.BREVO_SMTP_USER,
-  BREVO_SMTP_KEY: process.env.BREVO_SMTP_KEY,
+MAIL_SEND: process.env.MAIL_SEND,
+GMAIL_USER: process.env.GMAIL_USER,
+GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
 
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
@@ -53,11 +53,11 @@ if (!config.GOOGLE_CLIENT_ID) {
   throw new Error("GOOGLE_CLIENT_ID environment variable is required");
 }
 
-if (!config.BREVO_SMTP_USER) {
-  throw new Error("BREVO_SMTP_USER missing");
+if (!config.GMAIL_USER) {
+  throw new Error("GMAIL_USER missing");
 }
-if (!config.BREVO_SMTP_KEY) {
-  throw new Error("BREVO_SMTP_KEY missing");
+if (!config.GMAIL_APP_PASSWORD) {
+  throw new Error("GMAIL_APP_PASSWORD missing");
 }
 
 if (!config.MAIL_SEND) {

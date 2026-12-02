@@ -1,14 +1,15 @@
-﻿
+
 const nodemailer = require("nodemailer");
 const { config } = require("../config");
 
 const transporter = nodemailer.createTransport({
-    host: "smtp-relay.brevo.com",
-    port: 2525,
+    host: "smtp.gmail.com",
+    port: 587,
     secure: false,
+    requireTLS: true,
     auth: {
-        user: config.BREVO_SMTP_USER,
-        pass: config.BREVO_SMTP_KEY
+        user: config.GMAIL_USER,
+        pass: config.GMAIL_APP_PASSWORD
     }
 });
 
@@ -37,7 +38,7 @@ const sendOtpEmail = async (email, otp, ttlMinutes = 5) => {
     try {
         return await transporter.sendMail(message);
     } catch (error) {
-        console.error("Brevo OTP Email Error:", error.message);
+        console.error("Gmail OTP Email Error:", error.message);
         throw error;
     }
 };
@@ -65,7 +66,7 @@ const sendPasswordResetOtpEmail = async (email, otp, ttlMinutes = 5) => {
     try {
         return await transporter.sendMail(message);
     } catch (error) {
-        console.error("Brevo Password Reset Email Error:", error.message);
+        console.error("Gmail Password Reset Email Error:", error.message);
         throw error;
     }
 };
@@ -91,7 +92,7 @@ const sendWelcomeEmail = async (email, firstName) => {
     try {
         return await transporter.sendMail(message);
     } catch (error) {
-        console.error("Brevo Welcome Email Error:", error.message);
+        console.error("Gmail Welcome Email Error:", error.message);
         throw error;
     }
 };
