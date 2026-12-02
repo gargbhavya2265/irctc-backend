@@ -15,7 +15,7 @@ function getOtpTemplate(otp, ttlMinutes) {
 
       <div style="text-align: center; margin-bottom: 20px;">
         <h2 style="color: #4A3AFF; margin: 0;">
-          🚆 RailConnect
+          🚆 RailGoo
         </h2>
       </div>
 
@@ -25,7 +25,7 @@ function getOtpTemplate(otp, ttlMinutes) {
 
       <p style="font-size: 16px; color: #333;">
         Thank you for creating an account with 
-        <strong>RailConnect</strong> 👋
+        <strong>RailGoo</strong> 👋
       </p>
 
       <p style="font-size: 16px; color: #333;">
@@ -73,8 +73,8 @@ function getOtpTemplate(otp, ttlMinutes) {
         color: #888; 
         text-align: center;
       ">
-        Thank you for choosing RailConnect 🚆<br/>
-        <strong>Team RailConnect</strong>
+        Thank you for choosing RailGoo 🚆<br/>
+        <strong>Team RailGoo</strong>
       </p>
 
     </div>
@@ -97,7 +97,7 @@ function getWelcomeTemplate(firstName) {
 
       <div style="text-align: center; margin-bottom: 20px;">
         <h2 style="color: #4A3AFF; margin: 0;">
-          🚆 RailConnect
+          🚆 RailGoo
         </h2>
       </div>
 
@@ -106,7 +106,7 @@ function getWelcomeTemplate(firstName) {
       </p>
 
       <p style="font-size: 16px; color: #333;">
-        Welcome to <strong>RailConnect</strong> 👋
+        Welcome to <strong>RailGoo</strong> 👋
       </p>
 
       <p style="font-size: 16px; color: #333;">
@@ -155,7 +155,7 @@ function getWelcomeTemplate(firstName) {
         text-align: center;
       ">
         We are excited to have you with us! 🚆<br/>
-        <strong>Team RailConnect</strong>
+        <strong>Team RailGoo</strong>
       </p>
 
     </div>
@@ -263,7 +263,7 @@ function getTicketConfirmationTemplate(ticketData) {
         text-align: center;
       ">
         Safe Journey! 🚆<br/>
-        <strong>Team RailConnect</strong>
+        <strong>Team RailGoo</strong>
       </p>
 
     </div>
@@ -455,8 +455,8 @@ function getBookingConfirmedTemplate(data) {
         color: #888;
         text-align: center;
       ">
-        Thank you for booking with RailConnect 🚆<br/>
-        <strong>Team RailConnect</strong>
+        Thank you for booking with RailGoo 🚆<br/>
+        <strong>Team RailGoo</strong>
       </p>
 
     </div>
@@ -532,7 +532,7 @@ function getBookingFailedTemplate(data) {
 
 
       <p style="font-size: 15px; color: #555;">
-        You can try booking your journey again from your RailConnect account.
+        You can try booking your journey again from your RailGoo account.
       </p>
 
 
@@ -549,7 +549,7 @@ function getBookingFailedTemplate(data) {
         text-align: center;
       ">
         We apologize for the inconvenience.<br/>
-        <strong>Team RailConnect</strong>
+        <strong>Team RailGoo</strong>
       </p>
 
     </div>
@@ -645,7 +645,7 @@ function getBookingCancelledTemplate(data) {
         text-align: center;
       ">
         We hope to have you onboard again soon 🚆<br/>
-        <strong>Team RailConnect</strong>
+        <strong>Team RailGoo</strong>
       </p>
 
     </div>

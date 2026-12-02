@@ -47,7 +47,7 @@ class EmailService {
           const msg = {
                to: email,
                from: this.from,
-               subject: 'Your IRCTC Account Verification Code',
+               subject: 'RailGoo - Account Verification Code',
                html: getOtpTemplate(otp, ttlMinutes),
           };
 
@@ -58,7 +58,7 @@ class EmailService {
           const msg = {
                to: email,
                from: this.from,
-               subject: 'Welcome to IRCTC - Email Verified',
+               subject: 'RailGoo - Welcome! Email Verified',
                html: getWelcomeTemplate(firstName),
           };
 
