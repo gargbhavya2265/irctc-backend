@@ -51,4 +51,11 @@ const deleteProfile = async(userId) =>{
      return deletedUser;
 }
 
-module.exports = {getProfile, updateProfile, deleteProfile}
+
+const getUserRole = async(userId) => {
+     return await prisma.user.findUnique({
+          where: { id: userId },
+          select: { id: true, role: true }
+     });
+}
+module.exports = {getProfile, updateProfile, deleteProfile, getUserRole}

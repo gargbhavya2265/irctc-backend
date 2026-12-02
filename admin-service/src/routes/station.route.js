@@ -26,25 +26,25 @@ router.get(
 
 router.post(
   "/station/reindex",
-  getUserContext,
+  internalAuth, getUserContext,
   reindexAllStations
 );
 
 router.get(
   "/station",
-  getUserContext,
+  internalAuth, getUserContext,
   getAllStations
 );
 
 router.get(
   "/station/:stationId",
-  getUserContext,
+  internalAuth, getUserContext,
   getStationById
 );
 
 router.post(
   "/station",
-  getUserContext,
+  internalAuth, getUserContext,
   createStation
 );
 

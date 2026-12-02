@@ -66,7 +66,7 @@ exports.getUserInternal = asyncHandler(async(req, res) =>{
           throw new BadRequestError("User Id is missing");
      }
 
-     const user = await userService.getProfile(userId);
+     const user = await userService.getUserRole(userId);
      if(!user){
           throw new NotFoundError("User not found");
      }
@@ -75,9 +75,7 @@ exports.getUserInternal = asyncHandler(async(req, res) =>{
           success: true,
           data: {
                id: user.id,
-               firstName: user.firstName,
-               lastName: user.lastName,
-               email: user.email,
+               role: user.role,
           }
      });
 })

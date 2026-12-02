@@ -1,6 +1,7 @@
 const express = require('express');
 
 const { requireAuth } = require('../middlewares/auth.middleware');
+const { requireAdmin } = require('../middlewares/requireAdmin.middleware');
 
 const {
     createProxy,
@@ -118,6 +119,7 @@ router.post(
     '/admins/stations/station',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -126,6 +128,7 @@ router.get(
     '/admins/stations/station',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -134,6 +137,7 @@ router.post(
     '/admins/stations/station/reindex',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -144,6 +148,7 @@ router.post(
     '/admins/trains/train',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -152,6 +157,7 @@ router.get(
     '/admins/trains/train',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -160,6 +166,7 @@ router.get(
     '/admins/trains/train/:trainId',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -170,6 +177,7 @@ router.post(
     '/admins/trains/route',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -180,6 +188,7 @@ router.post(
     '/admins/schedules/schedule',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -188,6 +197,7 @@ router.get(
     '/admins/schedules/schedule',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
@@ -196,6 +206,7 @@ router.put(
     '/admins/schedules/schedule/:scheduleId',
     ipRateLimit(),
     requireAuth,
+    requireAdmin,
     userRateLimit(),
     adminServiceProxy
 );
