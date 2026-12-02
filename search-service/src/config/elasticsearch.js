@@ -4,11 +4,13 @@ const logger = require('./logger');
 
 const clientOptions = {
     node: config.ELASTICSEARCH_URL,
-    auth: {
+};
+if (config.ELASTICSEARCH_USERNAME && config.ELASTICSEARCH_PASSWORD) {
+    clientOptions.auth = {
         username: config.ELASTICSEARCH_USERNAME,
         password: config.ELASTICSEARCH_PASSWORD,
-    },
-};
+    };
+}
 
 const esClient = new Client(clientOptions);
 

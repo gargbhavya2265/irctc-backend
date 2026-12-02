@@ -18,7 +18,7 @@ const indexStation = async (station) => {
           await esClient.index({
                index: STATION_INDEX,
                id: station.id,
-               document: {
+               body: {
                     stationId: station.id,
                     name: station.name,
                     code: station.code,
@@ -40,6 +40,7 @@ const indexStation = async (station) => {
           logger.info(`Indexed station ${station.name} (${station.code})`);
      } catch (err) {
           logger.error(`Failed to index station: ${err.message}`);
+          throw err;
      }
 };
 
@@ -86,10 +87,19 @@ const indexTrainRoute = async (routeEvent) => {
      };
 
      try {
-          await esClient.index({
+          await esClient.update({
                index: TRAIN_INDEX,
                id: train.id,
-               document: doc,
+               body: {
+                    doc: {
+                         trainId: doc.trainId,
+                         trainNumber: doc.trainNumber,
+                         trainName: doc.trainName,
+                         route: doc.route,
+                         seatSummary: doc.seatSummary,
+                    },
+                    upsert: doc,
+               },
                refresh: true,
           });
 
@@ -100,7 +110,7 @@ const indexTrainRoute = async (routeEvent) => {
                await esClient.index({
                     index: STATION_INDEX,
                     id: rs.station.id,
-                    document: {
+                    body: {
                          stationId: rs.station.id,
                          name: rs.station.name,
                          code: rs.station.code,
@@ -141,7 +151,7 @@ const indexSchedule = async (scheduleEvent) => {
           await esClient.update({
                index: TRAIN_INDEX,
                id: trainId,
-               script: {
+               body: { script: {
                     source: `
                          if (ctx._source.schedules == null) {
                               ctx._source.schedules = [];
@@ -162,7 +172,7 @@ const indexSchedule = async (scheduleEvent) => {
                               booked: 0,
                          },
                     },
-               },
+               } },
                refresh: true,
           });
 
@@ -171,6 +181,7 @@ const indexSchedule = async (scheduleEvent) => {
           logger.warn(
                `Could not index schedule for train ${trainId}: ${err.message}`
           );
+          throw err;
      }
 };
 
@@ -185,7 +196,7 @@ const cancelSchedule = async (event) => {
           await esClient.update({
                index: TRAIN_INDEX,
                id: schedule.trainId,
-               script: {
+               body: { script: {
                     source: `
                          if (ctx._source.schedules != null) {
                               for (def s : ctx._source.schedules) {
@@ -198,7 +209,7 @@ const cancelSchedule = async (event) => {
                     params: {
                          scheduleId: schedule.id,
                     },
-               },
+               } },
                refresh: true,
           });
 
@@ -207,6 +218,7 @@ const cancelSchedule = async (event) => {
           );
      } catch (err) {
           logger.warn(`Could not cancel schedule: ${err.message}`);
+          throw err;
      }
 };
 
@@ -220,7 +232,7 @@ const updateSeatAvailability = async (event) => {
           await esClient.update({
                index: TRAIN_INDEX,
                id: trainId,
-               script: {
+               body: { script: {
                     source: `
                          if (ctx._source.schedules != null) {
                               for (def s : ctx._source.schedules) {
@@ -238,7 +250,7 @@ const updateSeatAvailability = async (event) => {
                          locked: locked ?? 0,
                          booked: booked ?? 0,
                     },
-               },
+               } },
                refresh: true,
           });
 
@@ -247,6 +259,7 @@ const updateSeatAvailability = async (event) => {
           logger.warn(
                `Could not update availability for schedule ${scheduleId}: ${err.message}`
           );
+          throw err;
      }
 };
 

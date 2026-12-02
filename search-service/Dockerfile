@@ -8,7 +8,7 @@ RUN npm ci --omit=dev
 
 COPY search-service/src ./src
 
-COPY shared ./shared
+COPY shared /shared
 
 EXPOSE 4002
 
