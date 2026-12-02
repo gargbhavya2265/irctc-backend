@@ -14,28 +14,21 @@ class AdminProducer {
 
   async initialize() {
     if (!producer) {
-      return false;
+      throw new Error('Kafka producer is not configured');
     }
-
-    if (!this.isInitialized) {
-      await connectProducer();
-      this.isInitialized = true;
+    if (this.isInitialized) {
+      return true;
     }
-
+    const connected = await connectProducer();
+    if (!connected) {
+      throw new Error('Kafka producer connection failed');
+    }
+    this.isInitialized = true;
     return true;
   }
-
   async sendMessage(topic, key, value) {
     try {
-      const initialized = await this.initialize();
-
-      if (!initialized) {
-        logger.warn(
-          `Kafka unavailable, skipping message for topic: ${topic}`
-        );
-        return null;
-      }
-
+      await this.initialize();
       const result = await producer.send({
         topic,
         messages: [
@@ -46,24 +39,20 @@ class AdminProducer {
           },
         ],
       });
-
       logger.info(`Message sent to topic: ${topic}`, {
         key,
         partition: result[0].partition,
         offset: result[0].offset,
       });
-
       return result;
     } catch (error) {
       logger.error(`Failed to send message to topic: ${topic}`, {
         error: error.message,
         key,
       });
-
-      return null;
+      throw error;
     }
   }
-
   async publishStationCreated(station) {
     return this.sendMessage(
       KAFKA_TOPICS.ADMIN_EVENTS,
