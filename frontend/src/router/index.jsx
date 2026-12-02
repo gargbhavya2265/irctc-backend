@@ -11,12 +11,16 @@ import BookingDetailPage from '../pages/BookingDetailPage';
 import MyBookingsPage from '../pages/MyBookingsPage';
 import AdminPage from '../pages/AdminPage';
 import NotFoundPage from '../pages/NotFoundPage';
+import PrivacyPolicyPage from '../pages/PrivacyPolicyPage';
+import TermsPage from '../pages/TermsPage';
 export default function AppRouter() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/seats/:scheduleId" element={<SeatSelectionPage />} />
