@@ -253,6 +253,7 @@ services:
     environment:
       PORT: 4005
       NODE_ENV: production
+      ALLOWED_ORIGINS: http://localhost:3000
       DATABASE_URL: postgres://admin:irctcpass@postgres:5432/booking_service_database
       REDIS_URL: redis://:irctcpass@redis:6379
       KAFKA_BROKER: kafka:9092

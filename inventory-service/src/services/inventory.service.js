@@ -158,7 +158,7 @@ async function recomputeSegmentSeatStatuses(tx, scheduleId, seatIds) {
 
           // Read current status to detect transitions
           const current = await tx.$queryRaw`
-               SELECT status FROM seat_inventories
+               SELECT status FROM inventory_service.seat_inventories
                WHERE "scheduleId" = ${scheduleId} AND "seatId" = ${seatId}
                FOR UPDATE NOWAIT
           `;
@@ -174,8 +174,8 @@ async function recomputeSegmentSeatStatuses(tx, scheduleId, seatIds) {
 
           // Update the summary row
           await tx.$executeRaw`
-               UPDATE seat_inventories
-               SET status = ${newStatus}::"SeatStatus",
+               UPDATE inventory_service.seat_inventories
+               SET status = ${newStatus}::inventory_service."SeatStatus",
                    "lockedBy" = CASE WHEN ${newStatus} = 'AVAILABLE' THEN NULL ELSE "lockedBy" END,
                    "lockedAt" = CASE WHEN ${newStatus} = 'AVAILABLE' THEN NULL ELSE "lockedAt" END,
                    "lockExpiresAt" = CASE WHEN ${newStatus} = 'AVAILABLE' THEN NULL ELSE "lockExpiresAt" END,
@@ -198,14 +198,14 @@ async function recountScheduleAggregates(tx, scheduleId) {
                COUNT(*) FILTER (WHERE status = 'AVAILABLE')::int AS available,
                COUNT(*) FILTER (WHERE status = 'LOCKED')::int AS locked,
                COUNT(*) FILTER (WHERE status = 'BOOKED')::int AS booked
-          FROM seat_inventories
+          FROM inventory_service.seat_inventories
           WHERE "scheduleId" = ${scheduleId}
      `;
 
      const { available, locked, booked } = counts[0];
 
      await tx.$executeRaw`
-          UPDATE schedule_inventories
+          UPDATE inventory_service.schedule_inventories
           SET available = ${available}, locked = ${locked}, booked = ${booked},
               version = version + 1, "updatedAt" = NOW()
           WHERE "scheduleId" = ${scheduleId}
@@ -321,7 +321,7 @@ const lockSeats = async (scheduleId, seatIds, userId, ttlSeconds, fromSeq, toSeq
                // Row-level lock on requested seats
                const seats = await tx.$queryRaw`
                     SELECT id, "seatId", "seatNumber", status, "lockedBy"
-                    FROM seat_inventories
+                    FROM inventory_service.seat_inventories
                     WHERE "scheduleId" = ${scheduleId}
                     AND "seatId" = ANY(${seatIds}::text[])
                     FOR UPDATE NOWAIT
@@ -338,7 +338,7 @@ const lockSeats = async (scheduleId, seatIds, userId, ttlSeconds, fromSeq, toSeq
                if (fromSeq !== undefined && toSeq !== undefined) {
                     // Check for overlapping segment locks on any of the requested seats
                     const overlapping = await tx.$queryRaw`
-                         SELECT "seatId" FROM seat_segment_locks
+                         SELECT "seatId" FROM inventory_service.seat_segment_locks
                          WHERE "scheduleId" = ${scheduleId}
                          AND "seatId" = ANY(${seatIds}::text[])
                          AND status IN ('LOCKED', 'BOOKED')
@@ -386,7 +386,7 @@ const lockSeats = async (scheduleId, seatIds, userId, ttlSeconds, fromSeq, toSeq
                     // Set lockedBy/lockedAt/lockExpiresAt on seats that didn't have it yet
                     const seatPkIds = seats.map(s => s.id);
                     await tx.$executeRaw`
-                         UPDATE seat_inventories
+                         UPDATE inventory_service.seat_inventories
                          SET "lockedBy" = COALESCE("lockedBy", ${userId}),
                              "lockedAt" = COALESCE("lockedAt", NOW()),
                              "lockExpiresAt" = ${lockExpiresAt}::timestamp,
@@ -417,7 +417,7 @@ const lockSeats = async (scheduleId, seatIds, userId, ttlSeconds, fromSeq, toSeq
                // Full-journey: unconditional lock (original fast path)
                const seatPkIds = seats.map(s => s.id);
                await tx.$executeRaw`
-                    UPDATE seat_inventories
+                    UPDATE inventory_service.seat_inventories
                     SET status = 'LOCKED', "lockedBy" = ${userId},
                         "lockedAt" = NOW(), "lockExpiresAt" = ${lockExpiresAt}::timestamp,
                         version = version + 1, "updatedAt" = NOW()
@@ -425,7 +425,7 @@ const lockSeats = async (scheduleId, seatIds, userId, ttlSeconds, fromSeq, toSeq
                `;
 
                await tx.$executeRaw`
-                    UPDATE schedule_inventories
+                    UPDATE inventory_service.schedule_inventories
                     SET available = available - ${seats.length},
                         locked = locked + ${seats.length},
                         version = version + 1,
@@ -471,7 +471,7 @@ const unlockSeats = async (scheduleId, seatIds, userId, fromSeq, toSeq) => {
                // Row-level lock
                const seats = await tx.$queryRaw`
                     SELECT id, "seatId", "seatNumber", status, "lockedBy"
-                    FROM seat_inventories
+                    FROM inventory_service.seat_inventories
                     WHERE "scheduleId" = ${scheduleId}
                     AND "seatId" = ANY(${seatIds}::text[])
                     FOR UPDATE NOWAIT
@@ -485,7 +485,7 @@ const unlockSeats = async (scheduleId, seatIds, userId, fromSeq, toSeq) => {
                if (fromSeq !== undefined && toSeq !== undefined) {
                     // Delete specific segment locks for this user/segment
                     await tx.$executeRaw`
-                         DELETE FROM seat_segment_locks
+                         DELETE FROM inventory_service.seat_segment_locks
                          WHERE "scheduleId" = ${scheduleId}
                          AND "seatId" = ANY(${seatIds}::text[])
                          AND "lockedBy" = ${userId}
@@ -527,7 +527,7 @@ const unlockSeats = async (scheduleId, seatIds, userId, fromSeq, toSeq) => {
                // Unlock
                const seatPkIds = seats.map(s => s.id);
                await tx.$executeRaw`
-                    UPDATE seat_inventories
+                    UPDATE inventory_service.seat_inventories
                     SET status = 'AVAILABLE', "lockedBy" = NULL,
                         "lockedAt" = NULL, "lockExpiresAt" = NULL,
                         version = version + 1, "updatedAt" = NOW()
@@ -537,7 +537,7 @@ const unlockSeats = async (scheduleId, seatIds, userId, fromSeq, toSeq) => {
                const schedule = await tx.scheduleInventory.findUnique({ where: { scheduleId } });
 
                await tx.$executeRaw`
-                    UPDATE schedule_inventories
+                    UPDATE inventory_service.schedule_inventories
                     SET available = available + ${seats.length},
                         locked = locked - ${seats.length},
                         version = version + 1,
@@ -576,7 +576,7 @@ const confirmSeats = async (scheduleId, seatIds, userId, bookingId, fromSeq, toS
           return prisma.$transaction(async (tx) => {
                const seats = await tx.$queryRaw`
                     SELECT id, "seatId", "seatNumber", status, "lockedBy"
-                    FROM seat_inventories
+                    FROM inventory_service.seat_inventories
                     WHERE "scheduleId" = ${scheduleId}
                     AND "seatId" = ANY(${seatIds}::text[])
                     FOR UPDATE NOWAIT
@@ -590,7 +590,7 @@ const confirmSeats = async (scheduleId, seatIds, userId, bookingId, fromSeq, toS
                if (fromSeq !== undefined && toSeq !== undefined) {
                     // Transition segment lock rows from LOCKED → BOOKED
                     const updated = await tx.$executeRaw`
-                    UPDATE seat_segment_locks
+                    UPDATE inventory_service.seat_segment_locks
                     SET status = 'BOOKED', "bookingId" = ${bookingId},
                     "lockExpiresAt" = NULL,
                     version = version + 1, "updatedAt" = NOW()
@@ -658,7 +658,7 @@ const confirmSeats = async (scheduleId, seatIds, userId, bookingId, fromSeq, toS
                // Full-journey: unconditional confirm (original fast path)
                const seatPkIds = seats.map(s => s.id);
                await tx.$executeRaw`
-                    UPDATE seat_inventories
+                    UPDATE inventory_service.seat_inventories
                     SET status = 'BOOKED', "bookingId" = ${bookingId},
                         "lockExpiresAt" = NULL,
                         version = version + 1, "updatedAt" = NOW()
@@ -668,7 +668,7 @@ const confirmSeats = async (scheduleId, seatIds, userId, bookingId, fromSeq, toS
                const schedule = await tx.scheduleInventory.findUnique({ where: { scheduleId } });
 
                await tx.$executeRaw`
-                    UPDATE schedule_inventories
+                    UPDATE inventory_service.schedule_inventories
                     SET locked = locked - ${seats.length},
                         booked = booked + ${seats.length},
                         version = version + 1,
@@ -718,7 +718,7 @@ const cancelBooking = async (scheduleId, bookingId, userId) => {
 
                if (segmentLocks.length > 0) {
                     await tx.$executeRaw`
-                         DELETE FROM seat_segment_locks
+                         DELETE FROM inventory_service.seat_segment_locks
                          WHERE "scheduleId" = ${scheduleId}
                          AND "bookingId" = ${bookingId}
                     `;
@@ -743,7 +743,7 @@ const cancelBooking = async (scheduleId, bookingId, userId) => {
                // Fallback: full-journey cancel (no segment locks found)
                const seats = await tx.$queryRaw`
                     SELECT id, "seatId", "seatNumber", status, "lockedBy"
-                    FROM seat_inventories
+                    FROM inventory_service.seat_inventories
                     WHERE "scheduleId" = ${scheduleId}
                     AND "bookingId" = ${bookingId}
                     AND status = 'BOOKED'
@@ -756,7 +756,7 @@ const cancelBooking = async (scheduleId, bookingId, userId) => {
 
                const seatPkIds = seats.map(s => s.id);
                await tx.$executeRaw`
-                    UPDATE seat_inventories
+                    UPDATE inventory_service.seat_inventories
                     SET status = 'AVAILABLE', "lockedBy" = NULL,
                         "lockedAt" = NULL, "lockExpiresAt" = NULL, "bookingId" = NULL,
                         version = version + 1, "updatedAt" = NOW()
@@ -766,7 +766,7 @@ const cancelBooking = async (scheduleId, bookingId, userId) => {
                const schedule = await tx.scheduleInventory.findUnique({ where: { scheduleId } });
 
                await tx.$executeRaw`
-                    UPDATE schedule_inventories
+                    UPDATE inventory_service.schedule_inventories
                     SET available = available + ${seats.length},
                         booked = booked - ${seats.length},
                         version = version + 1,
@@ -808,7 +808,7 @@ const recountAndPublish = async (scheduleId) => {
                COUNT(*) FILTER (WHERE status = 'AVAILABLE')::int AS available,
                COUNT(*) FILTER (WHERE status = 'LOCKED')::int AS locked,
                COUNT(*) FILTER (WHERE status = 'BOOKED')::int AS booked
-          FROM seat_inventories
+          FROM inventory_service.seat_inventories
           WHERE "scheduleId" = ${scheduleId}
      `;
 
