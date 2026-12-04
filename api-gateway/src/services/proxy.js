@@ -201,7 +201,12 @@ function createProxy(serviceName, serviceUrl) {
                     servicePath + (req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : ''),
                     req.method,
                     req.body,
-                    req.headers,
+                    {
+                    ...req.headers,
+                    ...(serviceName === 'adminService'
+                         ? { 'x-internal-service-key': config.INTERNAL_SERVICE_KEY }
+                         : {})
+               },
                     circuitBreaker
                );
 
